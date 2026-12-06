@@ -1,8 +1,9 @@
+const SCRIPT_URL =
+  "https://script.google.com/macros/s/AKfycbyj8nCkYWSapPan7ClDXcn_9Nu6mFU4P2KYlxkP-AXuvmoieZXGO_aRG-8J0tSthoQC4w/exec";
 const STORAGE_KEY = "vocabflow_db_v1";
-const DB_FILE_PATH = "./vocab.txt";
 
 let vocabList = [];
-let currentQuiz = null; // { word, direction, type, options, answered }
+let currentQuiz = null;
 let lastWordId = null;
 let sessionStats = { correct: 0, wrong: 0, streak: 0 };
 
@@ -13,7 +14,6 @@ const pages = {
   quiz: document.getElementById("page-quiz"),
 };
 
-// Manage DOM
 const vocabForm = document.getElementById("vocabForm");
 const editIdInput = document.getElementById("editId");
 const foreignInput = document.getElementById("foreignInput");
@@ -36,7 +36,6 @@ const importFileInput = document.getElementById("importFileInput");
 const btnExportTxt = document.getElementById("btnExportTxt");
 const btnReloadTxt = document.getElementById("btnReloadTxt");
 
-// Quiz DOM
 const quizModeSelect = document.getElementById("quizModeSelect");
 const quizEmptyWarning = document.getElementById("quizEmptyWarning");
 const quizContent = document.getElementById("quizContent");
@@ -62,8 +61,22 @@ const toastEl = document.getElementById("toast");
 // ==================== INIT ====================
 async function init() {
   bindEvents();
-  await loadDatabase();
-  renderManagePage();
+  // Đổi nhãn nút "Nạp gốc" thành "Đồng bộ" cho hợp ngữ cảnh Google Sheets
+  if (btnReloadTxt) btnReloadTxt.textContent = "Đồng bộ";
+
+  // 1. Nạp ngay từ localStorage để mở app không bị trắng màn hình
+  const cached = localStorage.getItem(STORAGE_KEY);
+  if (cached) {
+    try {
+      vocabList = JSON.parse(cached);
+      renderManagePage();
+    } catch {
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  }
+
+  // 2. Kéo dữ liệu mới nhất từ Google Sheets
+  await fetchFromCloud(false);
 }
 
 function bindEvents() {
@@ -79,7 +92,7 @@ function bindEvents() {
 
   importFileInput.addEventListener("change", handleImportTxt);
   btnExportTxt.addEventListener("click", handleExportTxt);
-  btnReloadTxt.addEventListener("click", handleReloadFromTxt);
+  btnReloadTxt.addEventListener("click", () => fetchFromCloud(true));
 
   quizModeSelect.addEventListener("change", () => {
     lastWordId = null;
@@ -91,7 +104,52 @@ function bindEvents() {
   document.addEventListener("keydown", handleKeyboardShortcuts);
 }
 
-// ==================== DATABASE (.txt + localStorage) ====================
+// ==================== GOOGLE SHEETS SYNC ====================
+function isCloudConfigured() {
+  return SCRIPT_URL && SCRIPT_URL.startsWith("https://script.google.com/");
+}
+
+function saveLocal() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(vocabList));
+}
+
+async function fetchFromCloud(showNotify = false) {
+  if (!isCloudConfigured()) {
+    if (showNotify) showToast("Chưa cấu hình SCRIPT_URL trong app.js");
+    return;
+  }
+
+  try {
+    if (showNotify) showToast("Đang đồng bộ từ Google Sheets...");
+    const res = await fetch(SCRIPT_URL, { method: "GET" });
+    const json = await res.json();
+    if (json.ok && Array.isArray(json.data)) {
+      vocabList = json.data;
+      saveLocal();
+      renderManagePage();
+      if (showNotify) showToast(`Đã đồng bộ ${vocabList.length} từ`);
+    }
+  } catch (err) {
+    console.error("Lỗi đồng bộ GET:", err);
+    if (showNotify) showToast("Lỗi kết nối Google Sheets");
+  }
+}
+
+async function pushToCloud(payload) {
+  if (!isCloudConfigured()) return;
+  try {
+    await fetch(SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload),
+    });
+  } catch (err) {
+    console.error("Lỗi đồng bộ POST:", err);
+    showToast("Lưu tạm trên máy (lỗi mạng)");
+  }
+}
+
+// ==================== IMPORT / EXPORT .TXT ====================
 function parseTxtToVocab(text) {
   const lines = text
     .split(/\r?\n/)
@@ -103,7 +161,7 @@ function parseTxtToVocab(text) {
     const parts = line.split("|").map((p) => p.trim());
     if (parts.length >= 2 && parts[0] && parts[1]) {
       items.push({
-        id: Date.now() + index + Math.random(),
+        id: `${Date.now()}_${index}`,
         foreign: parts[0],
         vietnamese: parts[1],
         correct: Math.max(0, parseInt(parts[2], 10) || 0),
@@ -125,36 +183,6 @@ function serializeVocabToTxt(list) {
     .join("\n");
 }
 
-async function loadDatabase() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    try {
-      vocabList = JSON.parse(saved);
-      return;
-    } catch {
-      localStorage.removeItem(STORAGE_KEY);
-    }
-  }
-  await fetchFromTxtFile();
-}
-
-async function fetchFromTxtFile() {
-  try {
-    const res = await fetch(DB_FILE_PATH, { cache: "no-store" });
-    if (!res.ok) throw new Error("Không thể tải vocab.txt");
-    const text = await res.text();
-    vocabList = parseTxtToVocab(text);
-    saveDatabase();
-  } catch (err) {
-    console.warn("Không đọc được vocab.txt:", err);
-    vocabList = [];
-  }
-}
-
-function saveDatabase() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(vocabList));
-}
-
 function handleExportTxt() {
   const content = serializeVocabToTxt(vocabList);
   const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -172,32 +200,21 @@ function handleImportTxt(e) {
   if (!file) return;
 
   const reader = new FileReader();
-  reader.onload = (event) => {
+  reader.onload = async (event) => {
     const imported = parseTxtToVocab(event.target.result);
     if (imported.length === 0) {
       showToast("File không đúng định dạng");
       return;
     }
     vocabList = imported;
-    saveDatabase();
+    saveLocal();
     renderManagePage();
-    showToast(`Đã nhập ${imported.length} từ vựng`);
+    showToast(`Đang đẩy ${imported.length} từ lên Google Sheets...`);
+    await pushToCloud({ action: "sync_all", items: vocabList });
+    showToast(`Đã nhập & đồng bộ ${imported.length} từ`);
   };
   reader.readAsText(file, "UTF-8");
   importFileInput.value = "";
-}
-
-async function handleReloadFromTxt() {
-  if (
-    !confirm(
-      "Nạp lại từ file vocab.txt gốc? Dữ liệu chưa xuất trên máy sẽ bị ghi đè.",
-    )
-  ) {
-    return;
-  }
-  await fetchFromTxtFile();
-  renderManagePage();
-  showToast("Đã nạp lại từ vocab.txt");
 }
 
 // ==================== NAVIGATION ====================
@@ -232,21 +249,25 @@ function handleFormSubmit(e) {
     if (item) {
       item.foreign = foreign;
       item.vietnamese = vietnamese;
+      saveLocal();
+      pushToCloud({ action: "update", id: item.id, foreign, vietnamese });
       showToast("Đã cập nhật từ vựng");
     }
   } else {
-    vocabList.unshift({
-      id: Date.now() + Math.random(),
+    const newItem = {
+      id: `${Date.now()}_${Math.floor(Math.random() * 1000)}`,
       foreign,
       vietnamese,
       correct: 0,
       wrong: 0,
       createdAt: Date.now(),
-    });
-    showToast("Đã thêm từ vựng mới");
+    };
+    vocabList.unshift(newItem);
+    saveLocal();
+    pushToCloud({ action: "add", item: newItem });
+    showToast("Đã thêm & lưu lên Sheets");
   }
 
-  saveDatabase();
   resetForm();
   renderManagePage();
 }
@@ -271,7 +292,8 @@ function deleteWord(id) {
   if (!confirm(`Xóa từ "${item.foreign} - ${item.vietnamese}"?`)) return;
 
   vocabList = vocabList.filter((w) => String(w.id) !== String(id));
-  saveDatabase();
+  saveLocal();
+  pushToCloud({ action: "delete", id });
   if (editIdInput.value === String(id)) resetForm();
   renderManagePage();
   showToast("Đã xóa từ vựng");
@@ -522,7 +544,7 @@ function handleTypingSubmit(e) {
   if (!userInput) return;
 
   currentQuiz.answered = true;
-  typingInput.blur(); // Ẩn bàn phím ảo trên iPhone để thấy rõ kết quả và nút Câu tiếp theo
+  typingInput.blur();
   typingInput.disabled = true;
   btnCheckTyping.disabled = true;
 
@@ -552,14 +574,23 @@ function normalizeText(str) {
 }
 
 function recordAnswerResult(isCorrect) {
-  const targetWord = vocabList.find((w) => w.id === currentQuiz.word.id);
+  const targetWord = vocabList.find(
+    (w) => String(w.id) === String(currentQuiz.word.id),
+  );
   if (targetWord) {
     if (isCorrect) {
       targetWord.correct += 1;
     } else {
       targetWord.wrong += 1;
     }
-    saveDatabase();
+    saveLocal();
+    // Đồng bộ số lần đúng/sai lên Google Sheets chạy ngầm
+    pushToCloud({
+      action: "record",
+      id: targetWord.id,
+      correct: targetWord.correct,
+      wrong: targetWord.wrong,
+    });
     wordHistoryBadge.textContent = `Đúng: ${targetWord.correct} | Sai: ${targetWord.wrong}`;
   }
 
