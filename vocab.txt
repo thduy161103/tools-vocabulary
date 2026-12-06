@@ -1,0 +1,8 @@
+Perseverance|Sự kiên trì|0|0
+Ubiquitous|Phổ biến khắp nơi|0|0
+Resilient|Kiên cường|0|0
+Pragmatic|Thực tế|0|0
+Meticulous|Tỉ mỉ|0|0
+Eloquent|Hùng biện|0|0
+Ambiguous|Mơ hồ|0|0
+Inevitably|Không thể tránh khỏi|0|0
