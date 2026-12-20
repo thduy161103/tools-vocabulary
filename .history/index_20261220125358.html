@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="VocabFlow" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>VocabFlow — Ôn Tập Từ Vựng</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <span class="brand-icon">V</span>
+          <div>
+            <h1>VocabFlow</h1>
+            <p class="brand-sub">Quản lý & Ôn tập từ vựng</p>
+          </div>
+        </div>
+
+        <nav class="nav-tabs desktop-nav" role="tablist">
+          <button class="nav-btn active" data-page="manage">
+            Quản lý từ vựng
+          </button>
+          <button class="nav-btn" data-page="quiz">Kiểm tra</button>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- TRANG 1: QUẢN LÝ TỪ VỰNG -->
+      <section id="page-manage" class="page active">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Đang học / Tổng</span>
+            <strong class="stat-value" id="statTotalWords">0</strong>
+          </div>
+          <div class="stat-card stat-correct">
+            <span class="stat-label">Trả lời đúng</span>
+            <strong class="stat-value" id="statTotalCorrect">0</strong>
+          </div>
+          <div class="stat-card stat-wrong">
+            <span class="stat-label">Trả lời sai</span>
+            <strong class="stat-value" id="statTotalWrong">0</strong>
+          </div>
+          <div class="stat-card stat-rate">
+            <span class="stat-label">Chính xác</span>
+            <strong class="stat-value" id="statAccuracy">0%</strong>
+          </div>
+        </div>
+
+        <!-- Form thêm / sửa từ vựng -->
+        <div class="card">
+          <div class="card-header">
+            <h2 id="formTitle">Thêm từ vựng mới</h2>
+            <div class="db-actions">
+              <label class="btn btn-outline btn-sm" for="importFileInput"
+                >Nhập .txt</label
+              >
+              <input type="file" id="importFileInput" accept=".txt" hidden />
+              <button class="btn btn-outline btn-sm" id="btnExportTxt">
+                Xuất .txt
+              </button>
+              <button class="btn btn-ghost btn-sm" id="btnReloadTxt">
+                Đồng bộ
+              </button>
+            </div>
+          </div>
+
+          <form id="vocabForm" class="vocab-form">
+            <input type="hidden" id="editId" />
+            <div class="form-group">
+              <label for="foreignInput">Từ ngoại ngữ (Tiếng Hàn)</label>
+              <input
+                type="text"
+                id="foreignInput"
+                lang="ko"
+                placeholder="VD: 어머니"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+                enterkeyhint="next"
+                required
+              />
+            </div>
+            <div class="form-group">
+              <label for="vietnameseInput">Nghĩa tiếng Việt</label>
+              <input
+                type="text"
+                id="vietnameseInput"
+                lang="vi"
+                placeholder="VD: mẹ"
+                autocomplete="off"
+                enterkeyhint="done"
+                required
+              />
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="btnSubmitForm">
+                + Thêm từ
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost hidden"
+                id="btnCancelEdit"
+              >
+                Hủy
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Danh sách từ vựng -->
+        <div class="card">
+          <div class="card-header table-toolbar">
+            <h2>Danh sách (<span id="listCount">0</span>)</h2>
+            <div class="toolbar-controls">
+              <input
+                type="search"
+                id="searchInput"
+                class="search-input"
+                placeholder="Tìm từ ngoại ngữ hoặc tiếng Việt..."
+              />
+              <select id="filterHiddenSelect" class="select-input">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="active">Đang học</option>
+                <option value="hidden">Đã ẩn (đã thuộc)</option>
+              </select>
+              <select id="sortSelect" class="select-input">
+                <option value="newest">Mới nhất</option>
+                <option value="alpha">A → Z</option>
+                <option value="most-wrong">Hay sai nhất</option>
+                <option value="most-correct">Đúng nhiều nhất</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="vocab-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Ngoại ngữ</th>
+                  <th>Tiếng Việt</th>
+                  <th class="text-center">Đúng</th>
+                  <th class="text-center">Sai</th>
+                  <th class="text-center">Tỉ lệ</th>
+                  <th class="text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="vocabTableBody"></tbody>
+            </table>
+            <div id="emptyState" class="empty-state hidden">
+              Chưa có từ vựng nào phù hợp.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TRANG 2: KIỂM TRA -->
+      <section id="page-quiz" class="page">
+        <div class="quiz-layout">
+          <!-- Cài đặt chế độ -->
+          <div class="card quiz-config">
+            <div class="config-grid">
+              <div class="config-group">
+                <label for="quizPlayStyleSelect">Kiểu kiểm tra</label>
+                <select id="quizPlayStyleSelect" class="select-input">
+                  <option value="fearless" selected>
+                    Fearless Draft (1 lượt hết từ)
+                  </option>
+                  <option value="endless">Ngẫu nhiên vô hạn</option>
+                </select>
+              </div>
+              <div class="config-group">
+                <label for="quizModeSelect">Chiều hỏi</label>
+                <select id="quizModeSelect" class="select-input">
+                  <option value="vi-to-foreign">Tiếng Việt → Ngoại ngữ</option>
+                  <option value="foreign-to-vi">Ngoại ngữ → Tiếng Việt</option>
+                  <option value="mixed" selected>Trộn lẫn cả 2 chiều</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="session-row">
+              <div class="session-badges">
+                <span class="badge badge-correct"
+                  >Đúng: <b id="sessionCorrect">0</b></span
+                >
+                <span class="badge badge-wrong"
+                  >Sai: <b id="sessionWrong">0</b></span
+                >
+                <span class="badge badge-streak"
+                  >Chuỗi: <b id="sessionStreak">0</b></span
+                >
+              </div>
+              <span
+                class="badge badge-progress hidden"
+                id="fearlessProgressBadge"
+              >
+                Còn lại: <b>0/0</b>
+              </span>
+            </div>
+          </div>
+
+          <!-- Khu vực câu hỏi -->
+          <div class="card quiz-card" id="quizCard">
+            <div id="quizEmptyWarning" class="empty-state hidden">
+              Không có từ vựng nào đang bật để kiểm tra. Hãy thêm từ mới hoặc bỏ
+              ẩn từ ở trang Quản lý.
+            </div>
+
+            <!-- Màn hình tổng kết Fearless Draft -->
+            <div id="quizSummary" class="summary-box hidden">
+              <div class="summary-icon">🏆</div>
+              <h2>Hoàn thành lượt Fearless Draft!</h2>
+              <p class="summary-sub">
+                Bạn đã vượt qua toàn bộ
+                <strong id="summaryTotalWords">0</strong> từ vựng đang học.
+              </p>
+              <div class="summary-stats">
+                <div class="summary-item">
+                  <span>Trả lời đúng</span>
+                  <strong class="text-success" id="summaryCorrect">0</strong>
+                </div>
+                <div class="summary-item">
+                  <span>Trả lời sai</span>
+                  <strong class="text-danger" id="summaryWrong">0</strong>
+                </div>
+                <div class="summary-item">
+                  <span>Độ chính xác</span>
+                  <strong class="text-primary" id="summaryAccuracy">0%</strong>
+                </div>
+              </div>
+              <button class="btn btn-primary btn-lg" id="btnRestartFearless">
+                Làm lượt mới
+              </button>
+            </div>
+
+            <div id="quizContent">
+              <div class="quiz-meta">
+                <span class="pill pill-dir" id="quizDirectionBadge"
+                  >Tiếng Việt → Ngoại ngữ</span
+                >
+                <span class="pill pill-type" id="quizTypeBadge"
+                  >Trắc nghiệm</span
+                >
+                <span class="word-history" id="wordHistoryBadge"
+                  >Đúng: 0 | Sai: 0</span
+                >
+              </div>
+
+              <div class="quiz-prompt-box">
+                <p class="prompt-label" id="promptLabel">
+                  Trả lời từ ngoại ngữ tương ứng:
+                </p>
+                <h2 class="prompt-word" id="promptWord">---</h2>
+              </div>
+
+              <!-- Chế độ trắc nghiệm 4 đáp án -->
+              <div id="mcqArea" class="mcq-grid hidden"></div>
+
+              <!-- Chế độ tự điền tay -->
+              <form id="typingArea" class="typing-form hidden">
+                <input
+                  type="text"
+                  id="typingInput"
+                  class="typing-input"
+                  placeholder="Nhập câu trả lời..."
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  enterkeyhint="done"
+                />
+                <button
+                  type="submit"
+                  class="btn btn-primary btn-lg"
+                  id="btnCheckTyping"
+                >
+                  Kiểm tra
+                </button>
+              </form>
+
+              <!-- Phản hồi kết quả -->
+              <div id="quizFeedback" class="feedback-box hidden"></div>
+
+              <div class="quiz-footer">
+                <span class="shortcut-hint" id="shortcutHint"
+                  >Phím tắt: 1-4 để chọn, Enter để qua câu tiếp theo</span
+                >
+                <button
+                  class="btn btn-primary btn-lg btn-next hidden"
+                  id="btnNextQuestion"
+                >
+                  Câu tiếp theo →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Thanh điều hướng dưới đáy cho Mobile -->
+    <nav class="mobile-bottom-nav" role="tablist">
+      <button class="nav-btn active" data-page="manage">
+        <svg
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path
+            d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"
+          ></path>
+        </svg>
+        <span>Quản lý</span>
+      </button>
+      <button class="nav-btn" data-page="quiz">
+        <svg
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+        <span>Kiểm tra</span>
+      </button>
+    </nav>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>

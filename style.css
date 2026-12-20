@@ -939,3 +939,115 @@ input:focus,
     display: none !important;
   }
 }
+
+/* ==================== NEW FEATURES: HIDDEN + FEARLESS DRAFT ==================== */
+.row-hidden {
+  opacity: 0.52;
+  background: #f1f5f9 !important;
+}
+
+.row-hidden .word-foreign {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.tag-hidden {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  vertical-align: middle;
+}
+
+.config-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.session-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.badge-progress {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* Fearless Draft Summary */
+.summary-box {
+  text-align: center;
+  padding: 24px 12px;
+}
+
+.summary-icon {
+  font-size: 46px;
+  margin-bottom: 8px;
+}
+
+.summary-box h2 {
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+
+.summary-sub {
+  color: var(--text-muted);
+  margin-bottom: 20px;
+  font-size: 15px;
+}
+
+.summary-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.summary-item {
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 8px;
+}
+
+.summary-item span {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.summary-item strong {
+  font-size: 22px;
+}
+
+.text-success {
+  color: var(--success);
+}
+.text-danger {
+  color: var(--danger);
+}
+.text-primary {
+  color: var(--primary);
+}
+
+@media (max-width: 768px) {
+  .config-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .badge-progress {
+    width: 100%;
+    text-align: center;
+  }
+}
